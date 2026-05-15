@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/steam-games-mcp/tool-schema.json",
+  "title": "steam_games MCP tool descriptor",
+  "description": "Canonical input and output schemas for the steam_games MCP tool exposed by the steam-mcp server. The MCP server MUST register the tool with these schemas; argument validation against the input schema MUST occur before any Steam Web API call is made (FR-006).",
+  "type": "object",
+  "properties": {
+    "name": { "const": "steam_games" },
+    "description": {
+      "const": "Retrieve the list of games owned by a Steam user, sourced live from the Steam Web API. Returns app id, title, total playtime, and (when available) last-played timestamp and icon URL."
+    },
+    "inputSchema": { "$ref": "#/$defs/SteamGamesArgs" },
+    "outputSchema": { "$ref": "#/$defs/SteamGamesResult" }
+  },
+  "required": ["name", "description", "inputSchema", "outputSchema"],
+  "$defs": {
+    "SteamGamesArgs": {
+      "type": "object",
+      "title": "SteamGamesArgs",
+      "description": "Input arguments accepted by the steam_games tool.",
+      "properties": {
+        "steam_id": {
+          "type": "string",
+          "description": "17-digit Steam community ID (SteamID64).",
+          "pattern": "^[0-9]{17}$",
+          "examples": ["76561197960287930"]
+        },
+        "format": {
+          "type": "string",
+          "description": "Result formatting hint. 'json' returns the full structured object; 'summary' additionally includes a short human-readable text block alongside the structured object.",
+          "enum": ["json", "summary"],
+          "default": "json"
+        }
+      },
+      "required": ["steam_id"],
+      "additionalProperties": false
+    },
+    "SteamGamesResult": {
+      "type": "object",
+      "title": "SteamGamesResult",
+      "description": "Successful response payload returned by the steam_games tool. Failures are returned via the MCP error envelope documented in data-model.md and never collapsed into this success shape.",
+      "properties": {
+        "steam_id": {
+          "type": "string",
+          "pattern": "^[0-9]{17}$",
+          "description": "Echo of the input steam_id."
+        },
+        "game_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of owned games. MUST equal games.length."
+        },
+        "games": {
+          "type": "array",
+          "description": "Owned games. MUST NOT be truncated for libraries up to and including 1000 entries (FR-012).",
+          "items": { "$ref": "#/$defs/OwnedGame" }
+        },
+        "fetched_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 timestamp captured when the Steam Web API response was received."
+        }
+      },
+      "required": ["steam_id", "game_count", "games", "fetched_at"],
+      "additionalProperties": false
+    },
+    "OwnedGame": {
+      "type": "object",
+      "title": "OwnedGame",
+      "properties": {
+        "app_id": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Steam application ID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "Game title."
+        },
+        "playtime_minutes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Total playtime in minutes (playtime_forever from Steam)."
+        },
+        "last_played_at": {
+          "type": ["string", "null"],
+          "format": "date-time",
+          "description": "RFC 3339 timestamp of last play, or null if never played / not reported."
+        },
+        "icon_url": {
+          "type": ["string", "null"],
+          "format": "uri",
+          "description": "HTTPS URL of the game icon, or null if not reported."
+        }
+      },
+      "required": ["app_id", "name", "playtime_minutes"],
+      "additionalProperties": false
+    },
+    "ErrorEnvelope": {
+      "type": "object",
+      "title": "ErrorEnvelope",
+      "description": "Shape of the JSON object emitted as the text content of an MCP error result for any known failure category. Out-of-band protocol errors (parse failures, transport drops) are not represented here — they remain plain MCP errors.",
+      "properties": {
+        "error": {
+          "type": "object",
+          "properties": {
+            "category": {
+              "type": "string",
+              "enum": [
+                "MissingCredentials",
+                "InvalidIdentifier",
+                "ProfileNotAccessible",
+                "UpstreamRateLimit",
+                "UpstreamFailure",
+                "NetworkFailure",
+                "MalformedUpstream",
+                "SchemaValidation"
+              ],
+              "description": "One of the named ErrorCategory variants from steam-core. Mapped 1:1 to FR-009."
+            },
+            "message": {
+              "type": "string",
+              "description": "Human-readable summary. MUST NOT contain the Steam API key or any raw upstream response body."
+            }
+          },
+          "required": ["category", "message"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["error"],
+      "additionalProperties": false
+    }
+  }
+}

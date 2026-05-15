@@ -1,0 +1,28 @@
+# Rust / Cargo
+target/
+debug/
+release/
+*.rs.bk
+*.rlib
+*.prof*
+
+# Secrets / local env
+.env
+.env.*
+.envrc
+
+# Logs
+*.log
+
+# Editor / IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS cruft
+.DS_Store
+Thumbs.db
+
+# Claude Code local state
+.claude/
